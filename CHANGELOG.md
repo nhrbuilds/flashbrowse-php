@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to this package are recorded here. The package is versioned
+with the native release it pins, so a package version and a native version are
+the same number.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The native release this package drives is recorded in `pins/native.json`, and a
+change of that pin is a package change of its own.
+
+## 1.13.0 - 2026-12-20
+
+The first release of `nhrbuilds/flashbrowse`, pinning native flashbrowse
+v1.13.0.
+
+The package was developed before this release as `nhrbuilds/flashbrowse-client`,
+inside a repository that held several clients. Nothing was published under that
+name, so this is the first and only name on Packagist: `composer require
+nhrbuilds/flashbrowse`. The package now sits at the root of its own repository,
+with its source, tests, spec files, pin and pin tools beside it.
+
+### Added
+
+- The client: typed calls for `open`, `act`, `dump`, `bench`, `setup`, `doctor`,
+  `stats`, `update` and `close`, a pass-through `run`, a `spawn` that hands back
+  the process, and options that keep unset apart from empty, zero and false.
+- An MCP stdio client written against the protocol itself: a revision chain from
+  2025-06-18 down, cursor paging, a line limit in both directions, separate
+  request, initialize and shutdown timeouts, and a stderr drain in the same wait
+  loop.
+- Verified binary resolution: a configured path, the managed copy re-hashed
+  before every run, `PATH`, and the pinned archive, whose length and SHA-256 are
+  checked while it streams and whose executable is hashed again. Tar and zip
+  readers over zlib, so neither `ext-zip` nor `PharData` is needed.
+- Persistent session records with a restamped lock, theft of a dead process's
+  lock, and an attached tab closed over the DevTools endpoint.
+- `bin/flashbrowse-php`, a pass-through to the native CLI that returns the
+  child's exit code.
+- The shipped pin at `src/Resources/native.json`, and `pins/native.json` at the
+  root as its source of truth.
+- `spec/cli-flags.json`, `spec/tool-surface.json` and `spec/conformance.json`
+  with the tools that regenerate and verify them.
+- CI on PHP 8.3 and on the 8.2 floor, with PSR-12, `composer validate --strict`,
+  the pin gate and the surface gate.

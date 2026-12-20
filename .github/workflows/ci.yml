@@ -1,0 +1,97 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # A skip is not a green result: the suite fails when the native binary is
+  # missing instead of skipping the cases that need it.
+  FLASHBROWSE_REQUIRE_TEST_DEPS: "1"
+  # The two opt-in switches: one installs and verifies the published release,
+  # the other loads one real page through the MCP client.
+  FLASHBROWSE_INTEGRATION_DOWNLOAD: "1"
+  FLASHBROWSE_INTEGRATION_PAGE: "1"
+
+jobs:
+  checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - uses: shivammathur/setup-php@2.41.0
+        with:
+          php-version: "8.3"
+          extensions: json, zlib
+          coverage: none
+          tools: composer:v2
+      - name: No em dash or en dash
+        run: node scripts/check-dashes.mjs
+      - name: Markdown links resolve
+        run: python3 scripts/check-links.py
+      - name: composer validate --strict
+        run: composer validate --strict
+      - name: Fetch the pinned native release
+        id: native
+        run: |
+          binary="$(python3 tools/fetch_native.py)"
+          echo "binary=$binary" >> "$GITHUB_OUTPUT"
+      - name: The shipped pin matches the root pin
+        run: python3 tools/sync_pins.py --check
+      - name: The generated surface matches the pinned binary
+        run: python3 tools/generate_spec.py --check
+        env:
+          FLASHBROWSE_BIN: ${{ steps.native.outputs.binary }}
+
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # composer.json declares php >=8.2, so the floor is run as well as the
+        # version most installs use. The floor is the interesting one: a
+        # function that only exists in a newer PHP is invisible to a newer run.
+        php: ["8.3", "8.2"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: json, zlib, curl, posix, pcntl
+          coverage: none
+          tools: composer:v2
+      - name: Install
+        run: composer install --no-interaction --no-progress
+      - name: php-cs-fixer
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff
+      - name: Fetch the pinned native release
+        run: echo "FLASHBROWSE_TEST_BINARY=$(python3 tools/fetch_native.py)" >> "$GITHUB_ENV"
+      - name: phpunit
+        run: vendor/bin/phpunit
+
+  workflows:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12
