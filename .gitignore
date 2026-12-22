@@ -4,5 +4,9 @@
 .php-cs-fixer.cache
 composer.phar
 
+# A core dump from a crashed browser, which must never reach a dist.
+core
+core.*
+
 # The verified native release the suite downloads.
 .native/
