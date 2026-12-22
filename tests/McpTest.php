@@ -258,6 +258,30 @@ final class McpTest extends TestCase
     }
 
     #[Test]
+    public function a_line_that_crosses_the_limit_inside_one_read_fails_the_connection(): void
+    {
+        // The line and its terminator arrive in the same 64 KiB read, so the
+        // buffer never holds a terminator-less prefix: only a check on the
+        // complete line can refuse it. 4100 bytes plus the JSON envelope is
+        // over the 4096 byte cap but far below one read.
+        $client = $this->start([], new McpClientOptions(maxResponseLineBytes: 4096));
+        try {
+            $client->callTool('big', ['bytes' => 4100]);
+            self::fail('a line over the limit was returned');
+        } catch (McpException $failure) {
+            self::assertStringContainsString('4096 byte line limit', $failure->getMessage());
+        }
+    }
+
+    #[Test]
+    public function a_line_under_the_limit_crossing_no_read_boundary_is_returned(): void
+    {
+        $client = $this->start([], new McpClientOptions(maxResponseLineBytes: 8192));
+        $result = $client->callTool('big', ['bytes' => 4100]);
+        self::assertSame(4100, strlen($result['content'][0]['text']), 'a line under the limit must still be returned');
+    }
+
+    #[Test]
     public function an_oversized_outgoing_message_is_refused(): void
     {
         $client = $this->start([], new McpClientOptions(maxLineBytes: 256));

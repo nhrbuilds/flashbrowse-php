@@ -16,8 +16,9 @@ use Nhrbuilds\Flashbrowse\Internal\Tail;
  *
  * Three details are worth stating because each one is a bug if it is missing:
  *
- * - The limit on an incoming line is checked while the line is assembled, so an
- *   oversized message fails the connection instead of being buffered whole.
+ * - The limit on an incoming line is checked while the line is assembled and
+ *   again before a complete line is returned, so an oversized message fails the
+ *   connection instead of being buffered whole or delivered by one read.
  * - Standard error is drained in the same wait loop as standard output. The
  *   native server logs there, and a pipe nobody reads fills up and blocks the
  *   server.
@@ -99,10 +100,17 @@ final class Connection
         while (true) {
             $newline = strpos($this->buffer, "\n");
             if ($newline !== false) {
-                $line = substr($this->buffer, 0, $newline);
+                $line = rtrim(substr($this->buffer, 0, $newline), "\r");
                 $this->buffer = substr($this->buffer, $newline + 1);
+                // The buffer check below only sees a line with no terminator,
+                // so a complete oversize line is checked here, before it is
+                // handed out: one read can carry a line past the limit and a
+                // returned line has already been accepted.
+                if (strlen($line) > $this->maxReadLineBytes) {
+                    throw new McpException(sprintf('MCP server message exceeds the %d byte line limit', $this->maxReadLineBytes));
+                }
 
-                return rtrim($line, "\r");
+                return $line;
             }
             if (strlen($this->buffer) > $this->maxReadLineBytes) {
                 throw new McpException(sprintf('MCP server message exceeds the %d byte line limit', $this->maxReadLineBytes));
