@@ -207,6 +207,11 @@ final class Flashbrowse
         } catch (SessionException $failure) {
             // A refusal, or a record this client cannot read, is not an open
             // that failed: the session it names must be left exactly as it is.
+            // The reservation is the one thing that must not be left as it is:
+            // a record nobody can read is removed by hand, so the id has to be
+            // reachable through close() again in this process.
+            self::restoreReservation($path, $existing);
+
             throw $failure;
         } catch (FlashbrowseException $failure) {
             // Close the attached tab first, while the endpoint still answers,

@@ -144,6 +144,29 @@ final class SessionTest extends TestCase
     }
 
     #[Test]
+    public function an_unreadable_record_does_not_wedge_the_session_id(): void
+    {
+        $path = $this->sessionPath('work');
+        $this->prepareSessionDirectory();
+        file_put_contents($path, '{not json');
+        $this->fakeMode('session');
+
+        try {
+            $this->client()->open('https://example.com/', new OpenOptions(sessionId: 'work'));
+            self::fail('an unreadable record was treated as an absent session');
+        } catch (SessionException) {
+            // The remedy the message names is to remove the record by hand.
+        }
+        @unlink($path);
+
+        $this->fakeMode('delete-session');
+        self::assertSame("closed\n", $this->client()->close(new CloseOptions('work')), 'the id must still be closable after the failed open');
+
+        $this->fakeMode('session');
+        self::assertSame("opened\n", $this->client()->open('https://example.com/', new OpenOptions(sessionId: 'work')), 'the id must still be openable after the failed open');
+    }
+
+    #[Test]
     public function close_removes_the_record_and_releases_the_lock(): void
     {
         $path = $this->sessionPath('work');
