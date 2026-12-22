@@ -236,7 +236,9 @@ A value passed to `ClientOptions` wins over one set here.
 `ClientOptions` also takes an environment map, which is overlaid on the current
 process for every command the client runs, and `RunOptions` takes one for a
 single command. The native binary's own variables (`CHROME_PATH`,
-`FIREFOX_PATH`, `FLASHBROWSE_ENGINE`, and the rest) pass through untouched.
+`FIREFOX_PATH`, `FLASHBROWSE_ENGINE`, and the rest) pass through untouched. A
+bare `binaryPath` with no directory in it is resolved on that same map's `PATH`,
+so a binary only the client's environment names is the one that runs.
 
 The suite reads `FLASHBROWSE_TEST_BINARY`, `FLASHBROWSE_REQUIRE_TEST_DEPS`,
 `FLASHBROWSE_INTEGRATION_DOWNLOAD`, and `FLASHBROWSE_INTEGRATION_PAGE`. They
@@ -344,14 +346,18 @@ FLASHBROWSE_BIN=/path/to/flashbrowse python3 tools/generate_spec.py --check
 
 ```bash
 composer install
-vendor/bin/phpunit                        # 865 cases, about 22 s offline
+vendor/bin/phpunit                        # 873 cases, about 22 s offline
 ```
 
 The floor is PHP 8.2, and the suite is verified on exactly 8.2 as well as on 8.3:
-865 cases and 2955 assertions, 0 skipped and 0 failed on PHP 8.2.37 and on PHP
-8.3.38, with the require flags and the pinned binary. The floor is the
-interesting one: a function that only exists in a newer PHP is invisible to a run
-on a newer PHP.
+873 cases, 0 skipped and 0 failed on PHP 8.2.36 and on PHP 8.3.37, with the
+require flags, the pinned binary and both network switches. Without the two
+switches the same 873 cases skip 2, because one case installs the published
+release and one loads a real page in a browser, so a run that reports 0 skipped
+is the run that needed both. The assertion total moves with the switches, and
+with an assertion or two that a PHP version decides, so it is not quoted as a
+fixed number. The floor is the interesting one: a function that only exists in a
+newer PHP is invisible to a run on a newer PHP.
 
 ```bash
 docker run --rm -v "$PWD:/repo" -w /repo php:8.2-cli sh -c \
@@ -368,14 +374,14 @@ generator against the binary.
 | option semantics | 97 | unset, empty, zero, false and a dash-led value collapse into each other |
 | the tool surface over `spec/tool-surface.json` | 78 | a tool lost its name, description, schema or required properties, or an argument does not round-trip |
 | fault injection and process behaviour | 26 | an exit code, a signal, an output limit, a timeout, a descendant, or a child that ignores SIGTERM is mishandled |
-| the MCP client | 39 | the handshake, paging, framing, timeouts or error mapping breaks |
-| persistent sessions | 37 | a record, a lock, or an attached tab is mishandled |
-| binary resolution, archives and the pin | 48 | the chain, the verifier, the archive readers or the pin drift |
+| the MCP client | 41 | the handshake, paging, framing, timeouts or error mapping breaks |
+| persistent sessions | 38 | a record, a lock, or an attached tab is mishandled |
+| binary resolution, archives and the pin | 53 | the chain, the verifier, the archive readers or the pin drift |
 | failures and lifecycle | 34 | a failure loses its evidence, or a run leaks a process or a descriptor |
 | the console script | 9 | the passthrough changes an argument or an exit code |
 | the download backends | 8 | the curl path or the stream fallback breaks |
 | the published release, driven for real | 6 | the native release, doctor, or the live MCP surface changed |
-| **total** | **865** | |
+| **total** | **873** | |
 
 A browser-backed case is not skipped silently: set `FLASHBROWSE_TEST_BINARY` to a
 real binary, and set `FLASHBROWSE_REQUIRE_TEST_DEPS=1` so a missing one fails the

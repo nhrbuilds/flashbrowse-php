@@ -9,6 +9,36 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 The native release this package drives is recorded in `pins/native.json`, and a
 change of that pin is a package change of its own.
 
+## Unreleased
+
+### Fixed
+
+- The composed package no longer ships a 28 MB Chrome core dump. The file was
+  tracked at the repository root and travelled in every Composer dist, so every
+  `composer require` downloaded it into `vendor/nhrbuilds/flashbrowse/core`. It
+  is removed from the tree and ignored, and no history was rewritten.
+- The incoming MCP line limit is checked on a complete line before that line is
+  returned. The limit was only checked while a line was still being assembled,
+  so one 64 KiB read could carry a line past the limit and hand it back.
+- A session id is no longer wedged for the life of the process by a record this
+  client cannot read. The reservation the failed `open` took is restored, so the
+  file the error tells the caller to remove can then be closed and reopened
+  through the client itself.
+- The Linux glibc probe reads the version out of the C library file when `ldd`
+  is not on `PATH`, and reports "could not be read" separately from "no glibc".
+  A minimal or distroless container that has glibc but no `ldd` was told it had
+  none, and install refused the archive that host can run.
+- A bare `binaryPath` (a name with no directory in it) is resolved on the `PATH`
+  the child runs with, which is the client's environment map overlaid on this
+  process's environment. It was resolved on this process's own `PATH`, so a
+  binary installed only in the client's environment was reported missing.
+
+### Changed
+
+- The suite is 873 cases, and the README no longer quotes a fixed assertion
+  total: the number moves with the two network switches and with a conditional
+  assertion or two, so it is described rather than stated.
+
 ## 1.13.0 - 2026-12-20
 
 The first release of `nhrbuilds/flashbrowse`, pinning native flashbrowse

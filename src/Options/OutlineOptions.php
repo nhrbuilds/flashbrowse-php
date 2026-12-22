@@ -7,7 +7,7 @@ namespace Nhrbuilds\Flashbrowse\Options;
 /**
  * The opt-in structural outline the tree commands render.
  *
- * `open`, `dump` and `act` all accept these three flags and nothing else of the
+ * `open`, `dump` and `act` all accept these four flags and nothing else of the
  * tree group, which is why they are their own object.
  */
 final class OutlineOptions
