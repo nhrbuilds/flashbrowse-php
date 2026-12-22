@@ -294,15 +294,15 @@ final class Resolver
         if ($this->os() !== 'linux') {
             return true;
         }
-        $detected = Platform::glibc();
-        if ($detected === null) {
+        $probe = Platform::glibcProbe();
+        if ($probe['state'] === Platform::GLIBC_ABSENT) {
             return false;
         }
         if ($asset->minGlibc === null) {
             return true;
         }
         $required = Platform::versionValue($asset->minGlibc);
-        $actual = Platform::versionValue($detected);
+        $actual = Platform::versionValue((string) $probe['version']);
 
         return $required === null || $actual === null || $actual >= $required;
     }
@@ -317,17 +317,24 @@ final class Resolver
         if ($minGlibc === null || $this->os() !== 'linux') {
             return;
         }
-        $detected = Platform::glibc();
-        if ($detected === null) {
+        $probe = Platform::glibcProbe();
+        if ($probe['state'] === Platform::GLIBC_ABSENT) {
             throw new BinaryException(
                 sprintf(
-                    'the %s archive links against glibc %s, and this host reports none. Set the binary path or FLASHBROWSE_BIN to a compatible executable.',
+                    'the %s archive links against glibc %s, and this host does not use glibc. Set the binary path or FLASHBROWSE_BIN to a compatible executable.',
                     $asset->name,
                     $minGlibc,
                 ),
                 binaryPath: $asset->executable,
             );
         }
+        if ($probe['state'] === Platform::GLIBC_UNKNOWN) {
+            // Nothing could read this host's C library, and an unread version
+            // is not an old one: the archive is not refused on a comparison
+            // nobody could make.
+            return;
+        }
+        $detected = (string) $probe['version'];
         $required = Platform::versionValue($minGlibc);
         $actual = Platform::versionValue($detected);
         if ($required !== null && $actual !== null && $actual < $required) {

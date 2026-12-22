@@ -258,6 +258,77 @@ final class ResolutionTest extends TestCase
     }
 
     #[Test]
+    public function a_host_whose_c_library_could_not_be_read_is_not_refused_for_it(): void
+    {
+        // A minimal container with no ldd on PATH: nothing could read the C
+        // library, which is not the same answer as a host without one, so the
+        // install proceeds and fails on its own terms instead.
+        $this->server = new ReleaseServer($this->work . '/release');
+        $pin = $this->installFixture(self::RELEASED, $this->server, minGlibc: '2.39');
+        $client = $this->unconfiguredClient($pin);
+        Platform::overrideGlibc(['state' => Platform::GLIBC_UNKNOWN, 'version' => null]);
+        @unlink($this->work . '/release/flashbrowse-linux-x86_64.tar.gz');
+
+        try {
+            $client->ensureBinary();
+            self::fail('an archive that is not there was installed');
+        } catch (BinaryException $failure) {
+            self::assertStringNotContainsString('glibc', $failure->getMessage(), 'an unread C library is not an absent one');
+        }
+    }
+
+    #[Test]
+    public function a_host_without_glibc_is_refused_as_a_non_glibc_host(): void
+    {
+        $this->server = new ReleaseServer($this->work . '/release');
+        $pin = $this->installFixture(self::RELEASED, $this->server, minGlibc: '2.39');
+        $client = $this->unconfiguredClient($pin);
+        Platform::overrideGlibc(['state' => Platform::GLIBC_ABSENT, 'version' => null]);
+
+        try {
+            $client->ensureBinary();
+            self::fail('a musl host installed a glibc archive');
+        } catch (BinaryException $failure) {
+            self::assertStringContainsString('does not use glibc', $failure->getMessage());
+        }
+        self::assertSame([], self::installedExecutables($this->work . '/cache'));
+    }
+
+    #[Test]
+    public function the_glibc_probe_reads_the_library_when_path_holds_no_ldd(): void
+    {
+        if (Platform::os() !== 'linux') {
+            self::markTestSkipped('the glibc floor is a Linux rule');
+        }
+        $detected = Platform::glibc();
+        self::assertNotNull($detected, 'this host reports no glibc, so the case cannot run');
+
+        // A child process with a PATH that reaches no ldd at all, which is what
+        // a distroless container gives a service.
+        $empty = $this->work . '/empty-path';
+        mkdir($empty, 0755, true);
+        $script = 'require ' . var_export(FLASHBROWSE_PHP_ROOT . '/vendor/autoload.php', true) . ';'
+            . 'echo json_encode(Nhrbuilds\Flashbrowse\Internal\Platform::glibcProbe());';
+        $env = ['PATH' => $empty];
+        foreach (array_keys(getenv()) as $name) {
+            $env[$name] = (string) getenv($name);
+        }
+        $env['PATH'] = $empty;
+        $process = proc_open([PHP_BINARY, '-r', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+        self::assertIsResource($process, 'the probe process did not start');
+        $output = (string) stream_get_contents($pipes[1]);
+        $errors = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($process);
+
+        $probe = json_decode($output, true);
+        self::assertIsArray($probe, sprintf('the probe wrote %s (stderr: %s)', $output, $errors));
+        self::assertSame(Platform::GLIBC_PRESENT, $probe['state'], 'a host with a C library but no ldd on PATH must still report it');
+        self::assertSame($detected, $probe['version']);
+    }
+
+    #[Test]
     public function a_missing_archive_is_a_binary_failure(): void
     {
         $this->server = new ReleaseServer($this->work . '/release');
