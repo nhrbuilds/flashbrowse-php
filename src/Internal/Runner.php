@@ -85,9 +85,9 @@ final class Runner
         $run ??= new RunOptions();
         $argv = $this->argv($args);
         $limit = $run->maxOutputBytes ?? self::DEFAULT_MAX_OUTPUT_BYTES;
-        $executable = $this->runnable($this->resolver->resolve(), $argv);
         $cwd = $run->cwd ?? $this->options->cwd;
         $env = $this->resolver->childEnvironment($run->env);
+        $executable = $this->runnable($this->resolver->resolve(), $argv, $env);
 
         $descriptors = [
             0 => ['pipe', 'r'],
@@ -262,10 +262,10 @@ final class Runner
     {
         $options ??= new SpawnOptions();
         $argv = $this->argv($args);
-        $executable = $this->runnable($this->resolver->resolve(), $argv);
         $run = $options->run;
         $cwd = $run->cwd ?? $this->options->cwd;
         $env = $this->resolver->childEnvironment($run->env);
+        $executable = $this->runnable($this->resolver->resolve(), $argv, $env);
         if ($options->inherit) {
             // No descriptor spec means the child keeps this process's own
             // standard streams, which is what a passthrough needs.
@@ -419,10 +419,11 @@ final class Runner
      * things is wrong instead of reporting a fork's exit code.
      *
      * @param list<string> $argv
+     * @param array<string, string> $env The environment the child will run in.
      */
-    private function runnable(string $executable, array $argv): string
+    private function runnable(string $executable, array $argv, array $env): string
     {
-        $located = self::locate($executable);
+        $located = self::locate($executable, $env['PATH'] ?? '');
         if ($located === null) {
             throw $this->spawnFailure($executable, $argv);
         }
@@ -432,10 +433,12 @@ final class Runner
 
     /**
      * The path of an executable that can run, or null when the named file is
-     * missing or not executable. A bare name is looked for on PATH, which is
-     * what execvp would have done.
+     * missing or not executable. A bare name is looked for on the PATH the
+     * child will receive, not on this process's: the client documents its own
+     * environment for every command, and a binary reachable only there has to
+     * be found.
      */
-    private static function locate(string $executable): ?string
+    private static function locate(string $executable, string $path): ?string
     {
         $hasSeparator = str_contains($executable, DIRECTORY_SEPARATOR)
             || str_contains($executable, '/')
@@ -444,7 +447,7 @@ final class Runner
             $names = Platform::os() === 'windows'
                 ? [$executable . '.exe', $executable . '.bat', $executable]
                 : [$executable];
-            foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $directory) {
+            foreach (explode(PATH_SEPARATOR, $path) as $directory) {
                 if ($directory === '') {
                     continue;
                 }

@@ -329,6 +329,52 @@ final class ResolutionTest extends TestCase
     }
 
     #[Test]
+    public function a_bare_configured_name_is_resolved_on_the_client_path(): void
+    {
+        $this->fakeMode('args');
+        $directory = $this->work . '/client-bin';
+        mkdir($directory, 0755, true);
+        copy(self::fakeBinary(), $directory . '/flashbrowse');
+        chmod($directory . '/flashbrowse', 0755);
+        // The fixture's shebang is `/usr/bin/env php`, so the client PATH has
+        // to reach php for the child itself to start.
+        symlink(PHP_BINARY, $directory . '/php');
+        $this->isolatedPath();
+        $client = $this->fakeClient([
+            'binaryPath' => 'flashbrowse',
+            'cacheDir' => $this->work . '/cache',
+            'env' => ['PATH' => $directory],
+        ]);
+
+        self::assertSame($directory . '/flashbrowse', $client->resolveBinary());
+        self::assertSame('["doctor"]', $client->run(['doctor']));
+    }
+
+    #[Test]
+    public function a_bare_configured_name_outside_the_client_path_is_not_run(): void
+    {
+        $this->fakeMode('args');
+        $directory = $this->work . '/parent-bin';
+        mkdir($directory, 0755, true);
+        copy(self::fakeBinary(), $directory . '/flashbrowse');
+        chmod($directory . '/flashbrowse', 0755);
+        $this->isolatedPath();
+        $client = $this->fakeClient([
+            'binaryPath' => 'flashbrowse',
+            'cacheDir' => $this->work . '/cache',
+            'env' => ['PATH' => $this->work . '/empty-client-path'],
+        ]);
+
+        try {
+            $client->run(['doctor']);
+            self::fail('a name absent from the client environment was run');
+        } catch (\Nhrbuilds\Flashbrowse\Exception\FlashbrowseException $failure) {
+            self::assertStringContainsString('flashbrowse', $failure->getMessage());
+        }
+        self::assertSame([], $this->recordedRuns(), 'only the client environment decides which binary runs');
+    }
+
+    #[Test]
     public function a_missing_archive_is_a_binary_failure(): void
     {
         $this->server = new ReleaseServer($this->work . '/release');

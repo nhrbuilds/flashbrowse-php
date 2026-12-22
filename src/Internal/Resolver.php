@@ -108,7 +108,11 @@ final class Resolver
                 return self::absolute($configured, $this->workDir());
             }
 
-            return $configured;
+            // A bare name belongs to the environment the client documents, so
+            // it is looked for on the child's PATH. The name is returned as
+            // written when it is nowhere there, so the spawn error still names
+            // the executable the caller asked for.
+            return $this->lookupOnPath($configured) ?? $configured;
         }
         $cached = $this->cachedBinary();
         if ($cached !== null) {
@@ -225,6 +229,39 @@ final class Resolver
                 'the cached flashbrowse executable %s does not match the pin and could not be replaced',
                 $candidate,
             ));
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolves a bare executable name against the PATH every command runs with,
+     * which is the client's environment overlaid on this process's.
+     *
+     * The binary a command names is resolved by the process that starts it
+     * against its own PATH, so a name configured through ClientOptions must be
+     * looked up in the environment the client promises for every command.
+     */
+    public function lookupOnPath(string $name): ?string
+    {
+        $names = $this->os() === 'windows'
+            ? [$name, $name . '.exe', $name . '.bat']
+            : [$name];
+        foreach (explode(PATH_SEPARATOR, $this->env['PATH'] ?? '') as $directory) {
+            if ($directory === '') {
+                continue;
+            }
+            foreach ($names as $candidateName) {
+                $candidate = self::join($directory, $candidateName);
+                if (!is_file($candidate) || is_dir($candidate)) {
+                    continue;
+                }
+                if ($this->os() !== 'windows' && !is_executable($candidate)) {
+                    continue;
+                }
+
+                return $candidate;
+            }
         }
 
         return null;
