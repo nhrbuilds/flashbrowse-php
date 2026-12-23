@@ -1,0 +1,15 @@
+# What a Composer dist carries.
+#
+# The dist is what every consumer's vendor/nhrbuilds/flashbrowse holds, so it is
+# the source, the pin, the licence, the README and the changelog. The suite, the
+# specs it reads and the tools that generate them belong to this repository and
+# are not part of what the package installs. GitHub builds the Packagist dist
+# with git archive, which honours these lines.
+
+/.github export-ignore
+/spec export-ignore
+/tests export-ignore
+/tools export-ignore
+/scripts export-ignore
+/phpunit.xml.dist export-ignore
+/.php-cs-fixer.dist.php export-ignore
