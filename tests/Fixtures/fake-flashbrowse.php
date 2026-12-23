@@ -13,7 +13,7 @@ declare(strict_types=1);
  *   FAKE_RECORD   a file every run appends its argv, cwd, pid and env to
  *   FAKE_MODE     args | raw | version | version-mismatch | exit | flood |
  *                 stderr-flood | hang | sleep | ignore-term | signal | marker |
- *                 env | grandchild | session | delete-session
+ *                 env | grandchild | stubborn-grandchild | session | delete-session
  *   FAKE_EXIT     the exit code of the exit mode (default 3)
  *   FAKE_STDERR   the standard error of the exit mode
  *   FAKE_BYTES    how much the flood modes write (default 2000000)
@@ -241,6 +241,30 @@ switch ($mode) {
         }
         fwrite(STDERR, "could not start a grandchild\n");
         exit(1);
+
+    case 'stubborn-grandchild':
+        // A grandchild that ignores SIGTERM below a child that dies on it: the
+        // order of the signals and the escalation are all that can end it.
+        $command = [PHP_BINARY, '-r', 'pcntl_signal(15, SIG_IGN); pcntl_signal(2, SIG_IGN); while (true) { usleep(100000); }'];
+        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $pipes = [];
+        $grandchild = proc_open($command, $descriptors, $pipes);
+        if (!is_resource($grandchild)) {
+            fwrite(STDERR, "could not start a grandchild\n");
+            exit(1);
+        }
+        $status = proc_get_status($grandchild);
+        $marker = getenv('FAKE_MARKER');
+        if (is_string($marker) && $marker !== '') {
+            file_put_contents($marker, $status['pid'] . "\n", FILE_APPEND);
+        }
+        fwrite(STDOUT, "started\n");
+        fflush(STDOUT);
+        $until = microtime(true) + (float) (getenv('FAKE_SECONDS') ?: 60);
+        while (microtime(true) < $until) {
+            usleep(100000);
+        }
+        exit(0);
 
     case 'session':
         $writeSession();

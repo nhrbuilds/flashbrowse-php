@@ -212,6 +212,50 @@ final class ProcessTest extends TestCase
     }
 
     #[Test]
+    public function a_descendant_that_ignores_sigterm_is_killed_after_the_child_exits(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('signals are a POSIX behaviour');
+        }
+        $marker = $this->work . '/stubborn.pid';
+        $this->fakeMode('stubborn-grandchild', ['FAKE_MARKER' => $marker, 'FAKE_SECONDS' => '60']);
+        try {
+            $this->fakeClient()->run(['doctor'], new RunOptions(timeoutSeconds: 1.0));
+            self::fail('the command was reported as success');
+        } catch (TimeoutException) {
+            // Expected: the fixture never finishes.
+        }
+        $grandchild = $this->readMarkerPid($marker);
+        self::assertGreaterThan(0, $grandchild, 'the fixture never started a grandchild');
+        $gone = microtime(true) + 5.0;
+        while (microtime(true) < $gone && Sessions::processAlive($grandchild)) {
+            usleep(20000);
+        }
+        self::assertFalse(Sessions::processAlive($grandchild), 'a descendant that ignored SIGTERM outlived the child');
+    }
+
+    #[Test]
+    public function a_spawned_child_is_disposed_with_its_own_descendants(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('signals are a POSIX behaviour');
+        }
+        $marker = $this->work . '/spawned.pid';
+        $this->fakeMode('stubborn-grandchild', ['FAKE_MARKER' => $marker, 'FAKE_SECONDS' => '60']);
+        $process = $this->fakeClient()->spawn(['doctor']);
+        $grandchild = $this->readMarkerPid($marker);
+        self::assertGreaterThan(0, $grandchild, 'the fixture never started a grandchild');
+
+        $process->kill();
+        $process->dispose();
+        $gone = microtime(true) + 5.0;
+        while (microtime(true) < $gone && Sessions::processAlive($grandchild)) {
+            usleep(20000);
+        }
+        self::assertFalse(Sessions::processAlive($grandchild), 'a spawned child left its descendant behind');
+    }
+
+    #[Test]
     public function a_missing_executable_is_named_with_the_remedy(): void
     {
         $this->isolatedPath();
@@ -306,5 +350,24 @@ final class ProcessTest extends TestCase
         $child = $this->fakeClient()->spawn(['doctor'], new SpawnOptions(inherit: true));
         self::assertSame(2, $child->wait());
         $child->close();
+    }
+
+    /**
+     * The pid the fixture wrote to a marker, once it has written one.
+     */
+    private function readMarkerPid(string $marker): int
+    {
+        $deadline = microtime(true) + 5.0;
+        while (microtime(true) < $deadline) {
+            if (is_file($marker)) {
+                $value = trim((string) file_get_contents($marker));
+                if ($value !== '') {
+                    return (int) $value;
+                }
+            }
+            usleep(20000);
+        }
+
+        return 0;
     }
 }

@@ -119,6 +119,12 @@ final class Runner
         $drainDeadline = null;
         $signalledAt = null;
         $escalated = false;
+        /**
+         * The descendants that were signalled with the child.
+         *
+         * @var list<int>
+         */
+        $stopped = [];
         $lastTick = microtime(true);
 
         while (true) {
@@ -177,14 +183,14 @@ final class Runner
                     $drainDeadline = microtime(true) + self::DRAIN_SECONDS;
                 } elseif ($deadline !== null && $signalledAt === null && microtime(true) >= $deadline) {
                     $timedOut = true;
-                    $this->terminate($process, false);
+                    $this->terminate($process, false, $stopped);
                     $signalledAt = microtime(true);
                 } elseif ($overflowed && $signalledAt === null) {
-                    $this->terminate($process, false);
+                    $this->terminate($process, false, $stopped);
                     $signalledAt = microtime(true);
                 } elseif ($signalledAt !== null && !$escalated && microtime(true) - $signalledAt >= self::KILL_GRACE_SECONDS) {
                     $escalated = true;
-                    $this->terminate($process, true);
+                    $this->terminate($process, true, $stopped);
                 }
             } elseif ((!$stdoutOpen && !$stderrOpen) || ($drainDeadline !== null && microtime(true) > $drainDeadline)) {
                 break;
@@ -194,6 +200,17 @@ final class Runner
                 $lastTick = microtime(true);
                 $tick();
             }
+        }
+
+        if ($signalledAt !== null && !$escalated && self::anyAlive($stopped)) {
+            // The child answered SIGTERM by exiting, which reparents whatever
+            // is below it, so the escalation cannot wait for the loop to see
+            // it: the recorded pids are killed on the clock instead.
+            $remaining = self::KILL_GRACE_SECONDS - (microtime(true) - $signalledAt);
+            if ($remaining > 0) {
+                usleep((int) round($remaining * 1_000_000));
+            }
+            $this->terminate($process, true, $stopped);
         }
 
         if ($stdoutOpen) {
@@ -296,24 +313,51 @@ final class Runner
     /**
      * Stops a child with SIGTERM, and with SIGKILL once the grace is over.
      *
-     * The children of the child are signalled too, on the platforms where a
-     * signal can be addressed to a process this client did not spawn: the
-     * flashbrowse CLI exists to keep a browser alive, and a stopped wrapper
-     * that leaves a browser behind is the failure this is for.
+     * The children of the child are signalled before the child itself, for
+     * both signals, on the platforms where a signal can be addressed to a
+     * process this client did not spawn: the flashbrowse CLI exists to keep a
+     * browser alive, and a child that exits on SIGTERM reparents its own
+     * children, so anything named after it dies is named too late.
+     *
+     * The list is taken once, when the first signal is sent, and kept: by the
+     * time the escalation runs the child may be gone and its children with no
+     * parent this client can ask about.
+     *
+     * @param list<int> $stopped The descendants already signalled, by reference.
      */
-    private function terminate(mixed $process, bool $force): void
+    private function terminate(mixed $process, bool $force, array &$stopped): void
     {
-        $pid = (int) proc_get_status($process)['pid'];
-        $descendants = $pid > 0 ? self::descendantsOf($pid) : [];
         $signal = $force ? 9 : 15;
-        if ($force) {
-            @proc_terminate($process, 9);
-        } else {
-            @proc_terminate($process, 15);
+        if (!$force) {
+            $pid = (int) (proc_get_status($process)['pid'] ?? 0);
+            if ($pid > 0) {
+                foreach (self::descendantsOf($pid) as $descendant) {
+                    if (!in_array($descendant, $stopped, true)) {
+                        $stopped[] = $descendant;
+                    }
+                }
+            }
         }
-        foreach ($descendants as $descendant) {
+        foreach ($stopped as $descendant) {
             self::signalProcess($descendant, $signal);
         }
+        @proc_terminate($process, $signal);
+    }
+
+    /**
+     * Whether any of these processes is still there.
+     *
+     * @param list<int> $pids
+     */
+    private static function anyAlive(array $pids): bool
+    {
+        foreach ($pids as $pid) {
+            if (Sessions::processAlive($pid)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -395,7 +439,7 @@ final class Runner
     /**
      * Sends a signal to a process this client did not spawn.
      */
-    private static function signalProcess(int $pid, int $signal): void
+    public static function signalProcess(int $pid, int $signal): void
     {
         if (function_exists('posix_kill')) {
             @posix_kill($pid, $signal);

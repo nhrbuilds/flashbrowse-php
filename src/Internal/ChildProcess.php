@@ -151,6 +151,7 @@ final class ChildProcess
     public function signal(int $signal): void
     {
         if ($this->isRunning()) {
+            $this->signalDescendants($signal);
             @proc_terminate($this->process, $signal);
         }
     }
@@ -161,7 +162,28 @@ final class ChildProcess
     public function kill(): void
     {
         if ($this->isRunning()) {
+            $this->signalDescendants(9);
             @proc_terminate($this->process, 9);
+        }
+    }
+
+    /**
+     * Signals whatever this child started, before the child itself.
+     *
+     * A caller that owns the child's streams owns its whole tree: the MCP
+     * server a caller starts runs the browser, and a stopped server that
+     * leaves the browser behind is the failure this exists to prevent. The
+     * children are signalled first because a child that exits reparents them,
+     * and nothing here can name them afterwards.
+     */
+    private function signalDescendants(int $signal): void
+    {
+        $pid = $this->pid();
+        if ($pid === null) {
+            return;
+        }
+        foreach (Runner::descendantsOf($pid) as $descendant) {
+            Runner::signalProcess($descendant, $signal);
         }
     }
 
