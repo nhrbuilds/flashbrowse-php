@@ -18,7 +18,7 @@ $flashbrowse = new Flashbrowse();
 echo $flashbrowse->open('example.com');
 ```
 
-The first call downloads the pinned release for this platform (v1.13.0), checks
+The first call downloads the pinned release for this platform (v1.14.0), checks
 its length and SHA-256 while it streams, extracts the executable, hashes the
 executable, and installs it under the user's cache directory. Every later call
 re-hashes that copy before running it.
@@ -55,7 +55,7 @@ the action ids the tree printed, and `close` ends the session.
 The command line that forwards to the native CLI is `bin/flashbrowse-php`:
 
 ```bash
-vendor/bin/flashbrowse-php --version          # flashbrowse 1.13.0
+vendor/bin/flashbrowse-php --version          # flashbrowse 1.14.0
 vendor/bin/flashbrowse-php open example.com   # the action tree, as the CLI writes it
 ```
 
@@ -98,10 +98,11 @@ the distinction explicit:
   even when it is `''`, `0`, `'0'` or `false`. Every renderer tests
   `!== null` and never truthiness, so `maxDepth: 0`, `minWords: 0`,
   `section: ''` and `out: ''` all reach the binary.
-- **An explicit boolean is always joined.** `noSandbox: false` and
-  `allowFile: false` render `--no-sandbox=false` and `--allow-file=false`,
-  because the whole point of those two flags is that an explicit false reaches
-  the browser. Leaving them `null` renders nothing at all.
+- **An explicit boolean is always joined.** `noSandbox: false`,
+  `allowFile: false` and `allowLinkLocal: false` render `--no-sandbox=false`,
+  `--allow-file=false` and `--allow-link-local=false`, because the whole point
+  of those three flags is that an explicit false reaches the browser. Leaving
+  them `null` renders nothing at all.
 - **A value that could read as a flag is joined too.** `''` or a value starting
   with `-` renders as `--flag=value`; anything else is two argv entries. The
   child is started from an argv array and never through a shell, so a value with
@@ -196,7 +197,7 @@ What this client does today, so you can plan around it:
   it with.
 
 A native HTTP transport is the planned answer, and it is **not available yet**:
-neither this package nor flashbrowse v1.13.0 exposes one, so there is nothing to
+neither this package nor flashbrowse v1.14.0 exposes one, so there is nothing to
 call. Until there is, keep one client alive inside a long-running worker when the
 per-request cost matters, or use the CLI methods, which are one process per call
 by design.
@@ -309,8 +310,8 @@ install. Both are a few dozen lines over zlib.
 
 ## The pin and the release model
 
-The package is versioned with the native release it pins: the tag `v1.13.0`
-carries a package that drives native flashbrowse v1.13.0. Composer derives a
+The package is versioned with the native release it pins: the tag `v1.14.0`
+carries a package that drives native flashbrowse v1.14.0. Composer derives a
 package version from its tag, so `composer.json` carries no version field, and
 `composer validate --strict` refuses one.
 
@@ -346,13 +347,13 @@ FLASHBROWSE_BIN=/path/to/flashbrowse python3 tools/generate_spec.py --check
 
 ```bash
 composer install
-vendor/bin/phpunit                        # 881 cases, about 22 s offline
+vendor/bin/phpunit                        # 903 cases, about 22 s offline
 ```
 
 The floor is PHP 8.2, and the suite is verified on exactly 8.2 as well as on 8.3:
-881 cases, 0 skipped and 0 failed on PHP 8.2.36 and on PHP 8.3.37, with the
+903 cases, 0 skipped and 0 failed on PHP 8.2.36 and on PHP 8.3.37, with the
 require flags, the pinned binary and both network switches. Without the two
-switches the same 881 cases skip 2, because one case installs the published
+switches the same 903 cases skip 2, because one case installs the published
 release and one loads a real page in a browser, so a run that reports 0 skipped
 is the run that needed both. The assertion total moves with the switches, and
 with an assertion or two that a PHP version decides, so it is not quoted as a
@@ -370,7 +371,7 @@ generator against the binary.
 | Source | Cases | What a failure means |
 | --- | --- | --- |
 | `spec/conformance.json`, one case each | 42 | a shared contract case broke, or the contract gained one with no test |
-| the flag matrix over `spec/cli-flags.json` | 441 | a flag is not reachable, is sent when nothing asked for it, carries the wrong value, or sits on the wrong side of the command word |
+| the flag matrix over `spec/cli-flags.json` | 463 | a flag is not reachable, is sent when nothing asked for it, carries the wrong value, or sits on the wrong side of the command word |
 | option semantics | 99 | unset, empty, zero, false and a dash-led value collapse into each other |
 | the tool surface over `spec/tool-surface.json` | 78 | a tool lost its name, description, schema or required properties, or an argument does not round-trip |
 | fault injection and process behaviour | 29 | an exit code, a signal, an output limit, a timeout, a descendant, or a child that ignores SIGTERM is mishandled |
@@ -381,7 +382,7 @@ generator against the binary.
 | the console script | 9 | the passthrough changes an argument or an exit code |
 | the download backends | 8 | the curl path or the stream fallback breaks |
 | the published release, driven for real | 6 | the native release, doctor, or the live MCP surface changed |
-| **total** | **881** | |
+| **total** | **903** | |
 
 A browser-backed case is not skipped silently: set `FLASHBROWSE_TEST_BINARY` to a
 real binary, and set `FLASHBROWSE_REQUIRE_TEST_DEPS=1` so a missing one fails the

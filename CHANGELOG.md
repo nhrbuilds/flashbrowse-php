@@ -9,7 +9,32 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 The native release this package drives is recorded in `pins/native.json`, and a
 change of that pin is a package change of its own.
 
-## Unreleased
+## 1.14.0 - 2026-12-23
+
+Pins native flashbrowse v1.14.0, so the package version and the native version
+are the same number again. Composer derives the version from the tag, and the
+pinned release lives in `pins/native.json` with the shipped copy beside the
+source.
+
+This release carries the review fixes from the two passes below, and adds one
+flag the native release introduced.
+
+### Added
+
+- `allowLinkLocal` on `ClientOptions`, which renders `--allow-link-local=true`
+  or `=false` and nothing when it is null, alongside `noSandbox` and
+  `allowFile`. The native release refuses a link-local or cloud metadata address
+  from the MCP server unless this is set: the instance metadata service answers
+  on a link-local address with the instance's credentials, so an agent reading a
+  hostile page cannot be pointed at it.
+- The generated surface (`spec/cli-flags.json` and its Markdown) now names 18
+  global flags, regenerated from the 1.14.0 binary.
+
+### Changed
+
+- The dist still holds the pin: `.gitattributes` keeps `tests/`, `spec/`,
+  `tools/` and `scripts/` out of the archive, and `pins/` and
+  `src/Resources/native.json` stay in it.
 
 ### Fixed
 
@@ -35,9 +60,9 @@ change of that pin is a package change of its own.
 
 ### Changed
 
-- The suite is 873 cases, and the README no longer quotes a fixed assertion
-  total: the number moves with the two network switches and with a conditional
-  assertion or two, so it is described rather than stated.
+- The README no longer quotes a fixed assertion total: the number moves with the
+  two network switches and with a conditional assertion or two, so it is
+  described rather than stated.
 
 ### Fixed (second pass)
 
@@ -60,7 +85,7 @@ change of that pin is a package change of its own.
 
 ### Changed
 
-- The suite is 881 cases.
+- The suite is 903 cases, which the README accounts for.
 
 ## 1.13.0 - 2026-12-20
 
