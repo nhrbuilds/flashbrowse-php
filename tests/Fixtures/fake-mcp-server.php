@@ -17,6 +17,7 @@ declare(strict_types=1);
  *   FAKE_MCP_LOG        a file every notification is appended to
  *   FAKE_MCP_MODE       normal | invalid-json | unknown-id | duplicate-id |
  *                       no-id | notify | request | big | error | crash |
+ *                       stops-reading |
  *                       slow-initialize | exit-on-initialize |
  *                       invalid-initialize | stderr-flood | partial-line |
  *                       crash-on-tools | crlf | blank-lines
@@ -104,6 +105,7 @@ $handle = static function (array $message) use (
 
     switch ($method) {
         case 'initialize':
+            $note('initialize', $params);
             if ($mode === 'exit-on-initialize') {
                 fwrite(STDERR, "the server died during the handshake\n");
                 exit(1);
@@ -260,6 +262,12 @@ while (($line = fgets($input)) !== false) {
         continue;
     }
     $handle($message);
+    if ($mode === 'stops-reading' && ($message['method'] ?? null) === 'notifications/initialized') {
+        // Never reads again, so the pipe fills and a writer with no deadline
+        // would park for as long as this process lives.
+        sleep((int) (getenv('FAKE_MCP_SECONDS') ?: 30));
+        exit(0);
+    }
 }
 
 exit(0);

@@ -282,6 +282,53 @@ final class McpTest extends TestCase
     }
 
     #[Test]
+    public function the_announced_client_version_is_the_pinned_native_version(): void
+    {
+        $this->start();
+        $log = $this->work . '/notifications.log';
+        $announced = null;
+        foreach (explode("\n", (string) file_get_contents($log)) as $line) {
+            $entry = json_decode($line, true);
+            if (is_array($entry) && isset($entry['initialize']['clientInfo']['version'])) {
+                $announced = $entry['initialize']['clientInfo']['version'];
+            }
+        }
+
+        self::assertSame($this->pinnedVersion(), $announced, 'the announced version must come from the pin, not a constant');
+    }
+
+    #[Test]
+    public function a_caller_may_announce_a_version_of_its_own(): void
+    {
+        $this->start([], new McpClientOptions(clientVersion: '0.0.0-test'));
+        $log = $this->work . '/notifications.log';
+        $announced = null;
+        foreach (explode("\n", (string) file_get_contents($log)) as $line) {
+            $entry = json_decode($line, true);
+            if (is_array($entry) && isset($entry['initialize']['clientInfo']['version'])) {
+                $announced = $entry['initialize']['clientInfo']['version'];
+            }
+        }
+
+        self::assertSame('0.0.0-test', $announced);
+    }
+
+    #[Test]
+    public function a_server_that_stops_reading_cannot_park_the_client(): void
+    {
+        $client = $this->start(['FAKE_MCP_MODE' => 'stops-reading'], new McpClientOptions(requestTimeoutSeconds: 2.0));
+        $started = microtime(true);
+        try {
+            $client->callTool('echo', ['text' => str_repeat('x', 900000)]);
+            self::fail('a write to a server that stopped reading was reported as sent');
+        } catch (McpTimeoutException $failure) {
+            self::assertStringContainsString('did not read', $failure->getMessage());
+            self::assertStringContainsString('tools/call', $failure->getMessage());
+        }
+        self::assertLessThan(10.0, microtime(true) - $started, 'the write had no deadline');
+    }
+
+    #[Test]
     public function an_oversized_outgoing_message_is_refused(): void
     {
         $client = $this->start([], new McpClientOptions(maxLineBytes: 256));
@@ -583,5 +630,16 @@ final class McpTest extends TestCase
         }
 
         return $startups;
+    }
+
+    /**
+     * The version the shipped pin names.
+     */
+    private function pinnedVersion(): string
+    {
+        $decoded = json_decode((string) file_get_contents(FLASHBROWSE_PHP_ROOT . '/src/Resources/native.json'), true);
+        self::assertIsArray($decoded);
+
+        return (string) $decoded['version'];
     }
 }

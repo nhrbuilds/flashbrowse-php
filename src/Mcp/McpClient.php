@@ -43,8 +43,6 @@ final class McpClient
 
     public const DEFAULT_CLIENT_NAME = 'flashbrowse-php';
 
-    public const DEFAULT_CLIENT_VERSION = '1.13.0';
-
     /** How long a failure waits for a child that closed its output to be reaped. */
     private const EXIT_EVIDENCE_WAIT = 0.2;
 
@@ -82,6 +80,7 @@ final class McpClient
         McpClientOptions $options,
         string $protocolVersion,
         array $command = [],
+        ?string $clientVersion = null,
     ): self {
         $connection = new Connection(
             $process->stdin(),
@@ -98,7 +97,7 @@ final class McpClient
                 'capabilities' => new \stdClass(),
                 'clientInfo' => [
                     'name' => $options->clientName ?? self::DEFAULT_CLIENT_NAME,
-                    'version' => $options->clientVersion ?? self::DEFAULT_CLIENT_VERSION,
+                    'version' => $options->clientVersion ?? $clientVersion ?? 'unknown',
                 ],
             ], $timeout);
         } catch (McpException|McpTimeoutException $failure) {
@@ -122,7 +121,7 @@ final class McpClient
             'jsonrpc' => '2.0',
             'method' => 'notifications/initialized',
             'params' => new \stdClass(),
-        ]);
+        ], microtime(true) + $timeout);
         $client->connection->drainAvailableStderr();
 
         return $client;
@@ -310,11 +309,12 @@ final class McpClient
         if (trim($method) === '') {
             throw new \ValueError('MCP method must not be empty');
         }
+        $timeout = $this->options->requestTimeoutSeconds ?? self::DEFAULT_REQUEST_TIMEOUT;
         $this->connection->write([
             'jsonrpc' => '2.0',
             'method' => $method,
             'params' => $params === [] ? new \stdClass() : $params,
-        ]);
+        ], microtime(true) + $timeout);
     }
 
     /**
@@ -336,7 +336,7 @@ final class McpClient
             'id' => $id,
             'method' => $method,
             'params' => $params,
-        ]);
+        ], $deadline);
         while (true) {
             try {
                 $line = $this->connection->readLine($deadline);
@@ -469,11 +469,12 @@ final class McpClient
             // This client exposes no server-facing features (no roots, no
             // sampling), so the honest answer is "no such method" instead of
             // silence, which would leave the server waiting.
+            $timeout = $this->options->requestTimeoutSeconds ?? self::DEFAULT_REQUEST_TIMEOUT;
             $this->connection->write([
                 'jsonrpc' => '2.0',
                 'id' => $message['id'],
                 'error' => ['code' => -32601, 'message' => sprintf('no such method: %s', $method)],
-            ]);
+            ], microtime(true) + $timeout);
 
             return;
         }

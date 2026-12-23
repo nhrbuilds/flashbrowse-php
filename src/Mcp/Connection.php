@@ -50,6 +50,11 @@ final class Connection
         private readonly int $maxWriteLineBytes,
     ) {
         stream_set_blocking($this->stdout, false);
+        // Standard input is non-blocking as well: a write to a child that has
+        // stopped reading fills the pipe and, left blocking, would park this
+        // process for as long as the child lives. The write loop waits on it
+        // against the request deadline instead.
+        stream_set_blocking($this->stdin, false);
         if (is_resource($this->stderr)) {
             stream_set_blocking($this->stderr, false);
         }
@@ -58,10 +63,17 @@ final class Connection
     /**
      * Writes one message as a single line.
      *
+     * The write is what fails when a server stops reading: a pipe holds only
+     * 64 KiB, so a request larger than that parks the writer until the server
+     * drains it. The deadline makes that a reported failure instead of a
+     * client that never returns.
+     *
      * @param array<string, mixed> $message
+     * @param float|null $deadline An absolute microtime(true) value, or null to wait.
      * @throws McpException When the message would pass the outgoing line limit.
+     * @throws McpTimeoutException When the server does not read it in time.
      */
-    public function write(array $message): void
+    public function write(array $message, ?float $deadline = null): void
     {
         if ($this->closed) {
             throw new McpException('the MCP server connection is closed', method: (string) ($message['method'] ?? ''));
@@ -77,12 +89,22 @@ final class Connection
                 method: (string) ($message['method'] ?? ''),
             );
         }
-        $written = @fwrite($this->stdin, $encoded . "\n");
-        if ($written === false || $written !== strlen($encoded) + 1) {
-            throw new McpException(
-                sprintf('the MCP server connection closed while writing %s', (string) ($message['method'] ?? 'a message')),
-                method: (string) ($message['method'] ?? ''),
-            );
+        $line = $encoded . "\n";
+        $length = strlen($line);
+        $offset = 0;
+        while ($offset < $length) {
+            $written = @fwrite($this->stdin, substr($line, $offset, self::CHUNK));
+            if ($written === false) {
+                throw new McpException(
+                    sprintf('the MCP server connection closed while writing %s', (string) ($message['method'] ?? 'a message')),
+                    method: (string) ($message['method'] ?? ''),
+                );
+            }
+            if ($written > 0) {
+                $offset += $written;
+                continue;
+            }
+            $this->waitForWritable($deadline, $length - $offset, (string) ($message['method'] ?? 'a message'));
         }
         fflush($this->stdin);
     }
@@ -180,6 +202,41 @@ final class Connection
                 $this->drainStderr($stream);
             }
             if (in_array($this->stdout, $read, true) || feof($this->stdout)) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Waits until standard input can take more bytes, or the deadline passes.
+     *
+     * @throws McpTimeoutException When the server has not read any of it in time.
+     * @throws McpException When the pipe reported the connection gone.
+     */
+    private function waitForWritable(?float $deadline, int $pending, string $method): void
+    {
+        while (true) {
+            $read = null;
+            $write = [$this->stdin];
+            $except = null;
+            if ($deadline === null) {
+                $ready = @stream_select($read, $write, $except, 1);
+            } else {
+                $remaining = $deadline - microtime(true);
+                if ($remaining <= 0) {
+                    throw new McpTimeoutException(
+                        sprintf('the MCP server did not read %d bytes of "%s" within its timeout', $pending, $method),
+                        method: $method,
+                    );
+                }
+                $seconds = (int) floor($remaining);
+                $micro = (int) round(($remaining - $seconds) * 1_000_000);
+                $ready = @stream_select($read, $write, $except, $seconds, $micro);
+            }
+            if ($ready === false) {
+                throw new McpException(sprintf('the MCP server connection closed while writing "%s"', $method), method: $method);
+            }
+            if ($ready > 0) {
                 return;
             }
         }

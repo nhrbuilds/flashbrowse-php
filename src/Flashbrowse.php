@@ -385,7 +385,7 @@ final class Flashbrowse
         foreach ($versions as $version) {
             $process = $this->runner->spawn($args, new SpawnOptions(run: $settings->run));
             try {
-                return McpClient::handshake($process, $clientSettings, $version, $args);
+                return McpClient::handshake($process, $clientSettings, $version, $args, $this->pin->version);
             } catch (McpTimeoutException $timeout) {
                 $process->dispose();
 
