@@ -73,10 +73,13 @@ final class Exec
                 }
             }
         }
+        $stillRunning = proc_get_status($process)['running'];
         foreach ($open as $pipe) {
             fclose($pipe);
         }
-        if ($open !== []) {
+        if ($stillRunning) {
+            // The probe outlived its deadline, so it is ended rather than
+            // left to answer into a pipe nobody holds.
             proc_terminate($process, 9);
         }
         proc_close($process);

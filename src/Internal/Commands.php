@@ -20,6 +20,12 @@ final class Commands
      */
     public static function global(GlobalOptions $options): array
     {
+        if ($options->textOnly && $options->fullRender) {
+            // The native parser refuses the pair rather than picking one, so
+            // this is refused here too, before a child exists to answer with
+            // exit 2.
+            throw new \ValueError('--text-only and --full-render cannot both be set; drop one, or choose the host with --resource-policy');
+        }
         $args = [];
         $args = Args::choice($args, '--engine', $options->engine, Choices::engine());
         $args = Args::value($args, '--chrome-path', $options->chromePath);

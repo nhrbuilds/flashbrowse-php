@@ -141,6 +141,25 @@ final class OptionSemanticsTest extends TestCase
     }
 
     #[Test]
+    public function a_contradictory_resource_policy_pair_is_refused_before_anything_runs(): void
+    {
+        try {
+            FlagPlan::argv('doctor', ['--text-only' => true, '--full-render' => true]);
+            self::fail('two contradictory resource policies were turned into argv');
+        } catch (\ValueError $failure) {
+            self::assertStringContainsString('--text-only', $failure->getMessage());
+            self::assertStringContainsString('--full-render', $failure->getMessage());
+        }
+    }
+
+    #[Test]
+    public function either_resource_policy_flag_alone_still_renders(): void
+    {
+        self::assertContains('--text-only', FlagPlan::argv('doctor', ['--text-only' => true]));
+        self::assertContains('--full-render', FlagPlan::argv('doctor', ['--full-render' => true]));
+    }
+
+    #[Test]
     public function the_open_argument_order_is_the_documented_one(): void
     {
         $options = new OpenOptions(

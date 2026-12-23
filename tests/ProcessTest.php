@@ -8,6 +8,7 @@ use Nhrbuilds\Flashbrowse\Exception\BinaryException;
 use Nhrbuilds\Flashbrowse\Exception\FlashbrowseException;
 use Nhrbuilds\Flashbrowse\Exception\OutputLimitException;
 use Nhrbuilds\Flashbrowse\Exception\TimeoutException;
+use Nhrbuilds\Flashbrowse\Internal\Exec;
 use Nhrbuilds\Flashbrowse\Internal\Sessions;
 use Nhrbuilds\Flashbrowse\Options\RunOptions;
 use Nhrbuilds\Flashbrowse\Options\SpawnOptions;
@@ -253,6 +254,18 @@ final class ProcessTest extends TestCase
             usleep(20000);
         }
         self::assertFalse(Sessions::processAlive($grandchild), 'a spawned child left its descendant behind');
+    }
+
+    #[Test]
+    public function a_probe_that_outlives_its_deadline_is_killed_rather_than_waited_for(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('signals are a POSIX behaviour');
+        }
+        $started = microtime(true);
+        $output = Exec::output([PHP_BINARY, '-r', 'sleep(10);'], 0.2);
+        self::assertLessThan(3.0, microtime(true) - $started, 'the probe was waited for after its deadline instead of being ended');
+        self::assertSame('', (string) $output);
     }
 
     #[Test]
