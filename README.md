@@ -346,13 +346,13 @@ FLASHBROWSE_BIN=/path/to/flashbrowse python3 tools/generate_spec.py --check
 
 ```bash
 composer install
-vendor/bin/phpunit                        # 873 cases, about 22 s offline
+vendor/bin/phpunit                        # 881 cases, about 22 s offline
 ```
 
 The floor is PHP 8.2, and the suite is verified on exactly 8.2 as well as on 8.3:
-873 cases, 0 skipped and 0 failed on PHP 8.2.36 and on PHP 8.3.37, with the
+881 cases, 0 skipped and 0 failed on PHP 8.2.36 and on PHP 8.3.37, with the
 require flags, the pinned binary and both network switches. Without the two
-switches the same 873 cases skip 2, because one case installs the published
+switches the same 881 cases skip 2, because one case installs the published
 release and one loads a real page in a browser, so a run that reports 0 skipped
 is the run that needed both. The assertion total moves with the switches, and
 with an assertion or two that a PHP version decides, so it is not quoted as a
@@ -371,17 +371,17 @@ generator against the binary.
 | --- | --- | --- |
 | `spec/conformance.json`, one case each | 42 | a shared contract case broke, or the contract gained one with no test |
 | the flag matrix over `spec/cli-flags.json` | 441 | a flag is not reachable, is sent when nothing asked for it, carries the wrong value, or sits on the wrong side of the command word |
-| option semantics | 97 | unset, empty, zero, false and a dash-led value collapse into each other |
+| option semantics | 99 | unset, empty, zero, false and a dash-led value collapse into each other |
 | the tool surface over `spec/tool-surface.json` | 78 | a tool lost its name, description, schema or required properties, or an argument does not round-trip |
-| fault injection and process behaviour | 26 | an exit code, a signal, an output limit, a timeout, a descendant, or a child that ignores SIGTERM is mishandled |
-| the MCP client | 41 | the handshake, paging, framing, timeouts or error mapping breaks |
+| fault injection and process behaviour | 29 | an exit code, a signal, an output limit, a timeout, a descendant, or a child that ignores SIGTERM is mishandled |
+| the MCP client | 44 | the handshake, paging, framing, timeouts or error mapping breaks |
 | persistent sessions | 38 | a record, a lock, or an attached tab is mishandled |
 | binary resolution, archives and the pin | 53 | the chain, the verifier, the archive readers or the pin drift |
 | failures and lifecycle | 34 | a failure loses its evidence, or a run leaks a process or a descriptor |
 | the console script | 9 | the passthrough changes an argument or an exit code |
 | the download backends | 8 | the curl path or the stream fallback breaks |
 | the published release, driven for real | 6 | the native release, doctor, or the live MCP surface changed |
-| **total** | **873** | |
+| **total** | **881** | |
 
 A browser-backed case is not skipped silently: set `FLASHBROWSE_TEST_BINARY` to a
 real binary, and set `FLASHBROWSE_REQUIRE_TEST_DEPS=1` so a missing one fails the

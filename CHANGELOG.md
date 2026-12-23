@@ -39,6 +39,29 @@ change of that pin is a package change of its own.
   total: the number moves with the two network switches and with a conditional
   assertion or two, so it is described rather than stated.
 
+### Fixed (second pass)
+
+- An MCP write has a deadline. `fwrite` on the server's standard input blocks
+  once the pipe is full, so a server that stopped reading parked the client for
+  as long as the server lived and the documented request timeout never fired.
+  Standard input is non-blocking now and the write waits on `stream_select`
+  against the request deadline, reporting a timeout that names the method and the
+  bytes still unsent.
+- Descendants are signalled before the child, for SIGTERM and SIGKILL alike, and
+  a descendant that ignores SIGTERM is killed on the clock after the child has
+  exited and reparented it. `ChildProcess::signal` and `kill` reach the whole
+  tree a caller owns, so a stopped MCP server no longer leaves its browser.
+- `textOnly` and `fullRender` together are refused before the spawn, as the native
+  parser refuses them, instead of becoming an argv the binary rejects with exit 2.
+- The version announced to the MCP server is read from the pin rather than
+  repeated as a constant.
+- `Exec` ends a probe that outlives its deadline instead of closing its pipes and
+  waiting for it: the guard tested the list it had just emptied.
+
+### Changed
+
+- The suite is 881 cases.
+
 ## 1.13.0 - 2026-12-20
 
 The first release of `nhrbuilds/flashbrowse`, pinning native flashbrowse
