@@ -83,7 +83,7 @@ final class FlagPlan
     /** The flags that carry no value. */
     public const SWITCHES = [
         '--text-only', '--full-render', '--wss-insecure', '--verbose', '--no-sandbox',
-        '--allow-file', '--geometry', '--outline', '--no-prune', '--strict', '--force',
+        '--allow-file', '--allow-link-local', '--geometry', '--outline', '--no-prune', '--strict', '--force',
         '--json', '--check', '--help', '--version',
     ];
 
@@ -135,6 +135,7 @@ final class FlagPlan
             wssInsecure: (bool) ($set['--wss-insecure'] ?? false),
             noSandbox: self::boolean($set, '--no-sandbox'),
             allowFile: self::boolean($set, '--allow-file'),
+            allowLinkLocal: self::boolean($set, '--allow-link-local'),
             verbose: (bool) ($set['--verbose'] ?? false),
             logFormat: self::value($set, '--log-format'),
             treeFormat: self::value($set, '--tree-format'),

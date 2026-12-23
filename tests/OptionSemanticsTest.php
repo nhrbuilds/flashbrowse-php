@@ -123,19 +123,21 @@ final class OptionSemanticsTest extends TestCase
     #[Test]
     public function an_explicit_boolean_is_always_joined(): void
     {
-        $off = FlagPlan::argv('doctor', ['--no-sandbox' => 'false', '--allow-file' => 'false']);
+        $off = FlagPlan::argv('doctor', ['--no-sandbox' => 'false', '--allow-file' => 'false', '--allow-link-local' => 'false']);
         self::assertContains('--no-sandbox=false', $off);
         self::assertContains('--allow-file=false', $off);
-        $on = FlagPlan::argv('doctor', ['--no-sandbox' => true, '--allow-file' => true]);
+        self::assertContains('--allow-link-local=false', $off);
+        $on = FlagPlan::argv('doctor', ['--no-sandbox' => true, '--allow-file' => true, '--allow-link-local' => true]);
         self::assertContains('--no-sandbox=true', $on);
         self::assertContains('--allow-file=true', $on);
+        self::assertContains('--allow-link-local=true', $on);
     }
 
     #[Test]
     public function an_unset_boolean_renders_nothing(): void
     {
         $argv = FlagPlan::argv('doctor');
-        foreach (['--no-sandbox', '--allow-file', '--text-only', '--full-render', '--verbose', '--wss-insecure'] as $flag) {
+        foreach (['--no-sandbox', '--allow-file', '--allow-link-local', '--text-only', '--full-render', '--verbose', '--wss-insecure'] as $flag) {
             self::assertNotContains($flag, $argv, $flag . ' was rendered although it was never set');
         }
     }

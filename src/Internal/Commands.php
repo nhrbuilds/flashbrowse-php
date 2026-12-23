@@ -39,6 +39,7 @@ final class Commands
         $args = Args::choice($args, '--stealth-profile', $options->stealthProfile, Choices::stealthProfile());
         $args = Args::explicitBoolean($args, '--no-sandbox', $options->noSandbox);
         $args = Args::explicitBoolean($args, '--allow-file', $options->allowFile);
+        $args = Args::explicitBoolean($args, '--allow-link-local', $options->allowLinkLocal);
         $args = Args::choice($args, '--tree-format', $options->treeFormat, Choices::treeFormat());
         $args = Args::flag($args, '--verbose', $options->verbose);
         $args = Args::choice($args, '--log-format', $options->logFormat, Choices::logFormat());

@@ -33,6 +33,7 @@ final class GlobalOptions
      * @param bool $wssInsecure Accepts any certificate for an encrypted endpoint.
      * @param bool|null $noSandbox True or false renders explicitly, null renders nothing.
      * @param bool|null $allowFile True or false renders explicitly, null renders nothing.
+     * @param bool|null $allowLinkLocal True or false renders explicitly, null renders nothing.
      * @param bool $verbose Asks the CLI for diagnostic logs on stderr.
      * @param LogFormat|string|null $logFormat The shape of those logs.
      * @param TreeFormat|string|null $treeFormat The shape of the rendered tree.
@@ -50,6 +51,7 @@ final class GlobalOptions
         public readonly bool $wssInsecure = false,
         public readonly ?bool $noSandbox = null,
         public readonly ?bool $allowFile = null,
+        public readonly ?bool $allowLinkLocal = null,
         public readonly bool $verbose = false,
         public readonly LogFormat|string|null $logFormat = null,
         public readonly TreeFormat|string|null $treeFormat = null,

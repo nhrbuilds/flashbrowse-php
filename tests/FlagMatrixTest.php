@@ -188,7 +188,7 @@ final class FlagMatrixTest extends TestCase
     private static function expectedRendered(string $flag, string|int|bool $value, bool $takesValue): string
     {
         return match (true) {
-            $flag === '--no-sandbox', $flag === '--allow-file' => 'true',
+            $flag === '--no-sandbox', $flag === '--allow-file', $flag === '--allow-link-local' => 'true',
             !$takesValue => '',
             default => (string) $value,
         };

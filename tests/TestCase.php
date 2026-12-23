@@ -84,6 +84,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             wssInsecure: $options['wssInsecure'] ?? false,
             noSandbox: $options['noSandbox'] ?? null,
             allowFile: $options['allowFile'] ?? null,
+            allowLinkLocal: $options['allowLinkLocal'] ?? null,
             verbose: $options['verbose'] ?? false,
             logFormat: $options['logFormat'] ?? null,
             treeFormat: $options['treeFormat'] ?? null,
