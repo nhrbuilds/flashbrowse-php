@@ -18,7 +18,7 @@ $flashbrowse = new Flashbrowse();
 echo $flashbrowse->open('example.com');
 ```
 
-The first call downloads the pinned release for this platform (v1.14.0), checks
+The first call downloads the pinned release for this platform (v1.14.1), checks
 its length and SHA-256 while it streams, extracts the executable, hashes the
 executable, and installs it under the user's cache directory. Every later call
 re-hashes that copy before running it.
@@ -55,7 +55,7 @@ the action ids the tree printed, and `close` ends the session.
 The command line that forwards to the native CLI is `bin/flashbrowse-php`:
 
 ```bash
-vendor/bin/flashbrowse-php --version          # flashbrowse 1.14.0
+vendor/bin/flashbrowse-php --version          # flashbrowse 1.14.1
 vendor/bin/flashbrowse-php open example.com   # the action tree, as the CLI writes it
 ```
 
@@ -197,7 +197,7 @@ What this client does today, so you can plan around it:
   it with.
 
 A native HTTP transport is the planned answer, and it is **not available yet**:
-neither this package nor flashbrowse v1.14.0 exposes one, so there is nothing to
+neither this package nor flashbrowse v1.14.1 exposes one, so there is nothing to
 call. Until there is, keep one client alive inside a long-running worker when the
 per-request cost matters, or use the CLI methods, which are one process per call
 by design.
@@ -310,8 +310,8 @@ install. Both are a few dozen lines over zlib.
 
 ## The pin and the release model
 
-The package is versioned with the native release it pins: the tag `v1.14.0`
-carries a package that drives native flashbrowse v1.14.0. Composer derives a
+The package is versioned with the native release it pins: the tag `v1.14.1`
+carries a package that drives native flashbrowse v1.14.1. Composer derives a
 package version from its tag, so `composer.json` carries no version field, and
 `composer validate --strict` refuses one.
 

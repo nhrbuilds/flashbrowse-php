@@ -9,6 +9,22 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 The native release this package drives is recorded in `pins/native.json`, and a
 change of that pin is a package change of its own.
 
+## 1.14.1 - 2026-12-24
+
+Pins native flashbrowse v1.14.1, which fixes Firefox on Windows failing to start
+its content processes, because the child's standard output pipe was drained into a
+NUL handle instead of being read. It also carries the shared fixture server's
+accept loop, Firefox's standard error on a navigate timeout, the release tag gate
+and the CI queueing.
+
+### Changed
+
+- The pinned release moves to v1.14.1. No client surface changes: the CLI surface
+  is still 18 global flags and 10 commands, the tool surface is still 25 tools on
+  protocol 2025-06-18, and the conformance contract is still 41 cases. The
+  generated files differ from 1.14.0 only in the version string they record.
+- The suite is unchanged at 903 cases.
+
 ## 1.14.0 - 2026-12-23
 
 Pins native flashbrowse v1.14.0, so the package version and the native version
